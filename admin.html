@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Realpayz Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #090d16; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+  <!-- Admin Login Gate -->
+  <div id="adminGate" class="max-w-sm mx-auto mt-20 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+    <h1 class="text-xl font-bold text-white">Admin Dashboard Login</h1>
+    <p class="text-xs text-slate-400">Users aur recharge requests dekhne ke liye admin password dalein.</p>
+    <input id="adminPassInput" type="password" placeholder="Admin Password"
+      class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white outline-none" />
+    <button onclick="unlockAdmin()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm">
+      Unlock Panel
+    </button>
+    <p id="adminErr" class="text-xs text-rose-400 hidden">Galat admin password.</p>
+  </div>
+
+  <!-- Admin Main View -->
+  <div id="adminPanel" class="hidden max-w-6xl mx-auto space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-extrabold text-white">Realpayz Admin Control</h1>
+        <p class="text-xs text-slate-400">Live Users & Recharge Approvals</p>
+      </div>
+      <button onclick="location.reload()" class="bg-slate-800 hover:bg-slate-700 text-xs px-4 py-2 rounded-lg border border-slate-700">
+        Lock Panel
+      </button>
+    </div>
+
+    <!-- Stats Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Total Registered Users</p>
+        <p id="statUsers" class="text-3xl font-black text-white mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Pending Recharge Requests</p>
+        <p id="statPending" class="text-3xl font-black text-amber-400 mt-1">0</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs text-slate-400">Approved Recharge Volume</p>
+        <p id="statVolume" class="text-3xl font-black text-emerald-400 mt-1">₹0</p>
+      </div>
+    </div>
+
+    <!-- Recharge Requests Table -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+      <h2 class="text-lg font-bold text-white">Recharge Requests</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 pr-4">Mobile</th>
+              <th class="py-2.5 pr-4">Amount</th>
+              <th class="py-2.5 pr-4">UTR / Ref</th>
+              <th class="py-2.5 pr-4">Status</th>
+              <th class="py-2.5">Action</th>
+            </tr>
+          </thead>
+          <tbody id="rechargeTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+      <h2 class="text-lg font-bold text-white">All Customers (Logins & Balance)</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 pr-4">Mobile Number</th>
+              <th class="py-2.5 pr-4">Wallet Balance</th>
+              <th class="py-2.5">Manual Balance Adjust</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, doc, updateDoc, collection, onSnapshot, increment
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const ADMIN_PASS = "admin123"; // Apna secret admin password yahan badal sakte hain
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA1VPcgnHiR13xQOiDoAhfx-f55esACrYRc",
+      authDomain: "realpayz.firebaseapp.com",
+      projectId: "realpayz",
+      storageBucket: "realpayz.firebasestorage.app",
+      messagingSenderId: "675015411601",
+      appId: "1:675015411601:web:5a2403da55cf6bd662fc30",
+      measurementId: "G-XLMVL4VYBL"
+    }; //[cite: 4]
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    window.unlockAdmin = function() {
+      const val = document.getElementById("adminPassInput").value;
+      if (val === ADMIN_PASS) {
+        document.getElementById("adminGate").classList.add("hidden");
+        document.getElementById("adminPanel").classList.remove("hidden");
+        startAdminListeners();
+      } else {
+        document.getElementById("adminErr").classList.remove("hidden");
+      }
+    };
+
+    function startAdminListeners() {
+      onSnapshot(collection(db, "users"), (snap) => {
+        document.getElementById("statUsers").textContent = snap.size;
+        const tbody = document.getElementById("usersTableBody");
+        const rows = [];
+        snap.forEach((d) => {
+          const u = d.data();
+          rows.push(`
+            <tr>
+              <td class="py-3 pr-4 font-mono text-white">${u.phone}</td>
+              <td class="py-3 pr-4 font-bold text-emerald-400">₹${Number(u.balance || 0).toFixed(2)}</td>
+              <td class="py-3 flex items-center gap-2">
+                <input id="adj_${u.phone}" type="number" placeholder="+/- Amount"
+                  class="w-28 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white" />
+                <button onclick="adjustBalance('${u.phone}')"
+                  class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-3 py-1 rounded-lg">
+                  Update
+                </button>
+              </td>
+            </tr>
+          `);
+        });
+        tbody.innerHTML = rows.join("") || `<tr><td colspan="3" class="py-4 text-slate-500">Koi user nahi mila.</td></tr>`;
+      });
+
+      onSnapshot(collection(db, "recharges"), (snap) => {
+        const list = [];
+        let pendingCount = 0;
+        let approvedSum = 0;
+
+        snap.forEach((d) => {
+          const item = { id: d.id, ...d.data() };
+          list.push(item);
+          if (item.status === "pending") pendingCount++;
+          if (item.status === "approved") approvedSum += Number(item.amount || 0);
+        });
+
+        list.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+        document.getElementById("statPending").textContent = pendingCount;
+        document.getElementById("statVolume").textContent = "₹" + approvedSum.toFixed(0);
+
+        const tbody = document.getElementById("rechargeTableBody");
+        tbody.innerHTML = list.map((tx) => {
+          const actions = tx.status === "pending"
+            ? `
+              <button onclick="approveRecharge('${tx.id}', '${tx.phone}', ${Number(tx.amount)})"
+                class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3 py-1 rounded-lg mr-1.5">
+                Approve
+              </button>
+              <button onclick="rejectRecharge('${tx.id}')"
+                class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 font-semibold text-xs px-2.5 py-1 rounded-lg">
+                Reject
+              </button>
+            `
+            : `<span class="text-xs text-slate-500">Done</span>`;
+
+          const statusBadge = tx.status === "approved"
+            ? `<span class="text-xs text-emerald-400 font-semibold">Approved</span>`
+            : tx.status === "rejected"
+            ? `<span class="text-xs text-rose-400 font-semibold">Rejected</span>`
+            : `<span class="text-xs text-amber-300 font-semibold">Pending</span>`;
+
+          return `
+            <tr>
+              <td class="py-3 pr-4 font-mono text-white">${tx.phone}</td>
+              <td class="py-3 pr-4 font-bold text-white">₹${Number(tx.amount).toFixed(2)}</td>
+              <td class="py-3 pr-4 text-slate-300">${tx.utr}</td>
+              <td class="py-3 pr-4">${statusBadge}</td>
+              <td class="py-3">${actions}</td>
+            </tr>
+          `;
+        }).join("") || `<tr><td colspan="5" class="py-4 text-slate-500">Abhi koi recharge request nahi aayi.</td></tr>`;
+      });
+    }
+
+    window.approveRecharge = async function(txId, phone, amount) {
+      await updateDoc(doc(db, "recharges", txId), { status: "approved" });
+      await updateDoc(doc(db, "users", phone), { balance: increment(amount) });
+    };
+
+    window.rejectRecharge = async function(txId) {
+      await updateDoc(doc(db, "recharges", txId), { status: "rejected" });
+    };
+
+    window.adjustBalance = async function(phone) {
+      const inp = document.getElementById("adj_" + phone);
+      const val = Number(inp.value);
+      if (!val || isNaN(val)) return alert("Valid number likhein (jaise 100 ya -50).");
+      await updateDoc(doc(db, "users", phone), { balance: increment(val) });
+      inp.value = "";
+    };
+  </script>
+</body>
+</html>

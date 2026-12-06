@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Realpayz Wallet</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #090d16; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen flex justify-center">
+  <div class="w-full max-w-md min-h-screen bg-[#0f172a] flex flex-col justify-between border-x border-slate-800 shadow-2xl">
+
+    <!-- Top Header -->
+    <header class="px-5 py-4 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between sticky top-0 z-20">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 font-black flex items-center justify-center text-lg">R</div>
+        <div>
+          <h1 class="font-bold text-base leading-tight">Realpayz</h1>
+          <p id="headerPhone" class="text-xs text-slate-400">Mobile Wallet</p>
+        </div>
+      </div>
+      <button id="logoutBtn" onclick="logoutUser()" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-rose-400 px-3 py-1.5 rounded-lg border border-slate-700">
+        Logout
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 p-5">
+
+      <!-- AUTH SECTION (Login / Signup) -->
+      <div id="authSection" class="space-y-5 mt-4">
+        <div class="text-center space-y-1">
+          <h2 class="text-2xl font-extrabold text-white">Welcome Back</h2>
+          <p class="text-sm text-slate-400">Apne mobile number se login ya naya account banayein</p>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Mobile Number</label>
+            <input id="authPhone" type="tel" maxlength="15" placeholder="e.g. 9876543210"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Password</label>
+            <input id="authPassword" type="password" placeholder="Apna password dalein"
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm text-white outline-none" />
+          </div>
+
+          <p id="authError" class="text-xs text-rose-400 hidden"></p>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button onclick="loginUser()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 rounded-xl text-sm transition">
+              Login
+            </button>
+            <button onclick="signupUser()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold py-3 rounded-xl text-sm border border-slate-700 transition">
+              Sign Up
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DASHBOARD SECTION -->
+      <div id="dashboardSection" class="hidden space-y-5">
+
+        <!-- Wallet Balance Card -->
+        <div class="rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-900 p-5 shadow-lg">
+          <p class="text-xs uppercase tracking-wider text-emerald-100/80">Available Balance</p>
+          <div class="text-4xl font-black text-white mt-1">₹<span id="walletBalance">0.00</span></div>
+          <p class="text-xs text-emerald-100/75 mt-2">User ID: <span id="userIdDisplay" class="font-mono"></span></p>
+        </div>
+
+        <!-- Recharge Request Form -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <h3 class="font-bold text-sm text-white">Add Balance / Recharge Request</h3>
+          <input id="rechargeAmount" type="number" min="1" placeholder="Amount (₹) likhein"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+          <input id="rechargeUtr" type="text" placeholder="Payment UTR / Reference ID"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+          <button onclick="submitRecharge()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm transition">
+            Submit Recharge Request
+          </button>
+          <p id="rechargeMsg" class="text-xs text-emerald-400 hidden"></p>
+        </div>
+
+        <!-- User Recharge History -->
+        <div class="space-y-2.5">
+          <h3 class="font-bold text-sm text-slate-200">Aapki Recharge History</h3>
+          <div id="userTxList" class="space-y-2">
+            <p class="text-xs text-slate-500">Abhi koi transaction nahi hai.</p>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Bottom App Navigation -->
+    <nav class="bg-slate-900 border-t border-slate-800 grid grid-cols-2 py-2.5 text-center text-xs">
+      <button onclick="window.scrollTo({top:0, behavior:'smooth'})" class="text-emerald-400 font-semibold">Home</button>
+      <button onclick="document.getElementById('rechargeAmount')?.focus()" class="text-slate-400 hover:text-white">Recharge</button>
+    </nav>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, updateDoc, collection,
+      addDoc, query, where, onSnapshot, increment, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA1VPcgnHiR13xQOiDoAhfx-f55esACrYRc",
+      authDomain: "realpayz.firebaseapp.com",
+      projectId: "realpayz",
+      storageBucket: "realpayz.firebasestorage.app",
+      messagingSenderId: "675015411601",
+      appId: "1:675015411601:web:5a2403da55cf6bd662fc30",
+      measurementId: "G-XLMVL4VYBL"
+    }; //[cite: 4]
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let unsubUser = null;
+    let unsubTx = null;
+
+    function showError(msg) {
+      const el = document.getElementById("authError");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function cleanPhone(raw) {
+      return raw.replace(/\D/g, "");
+    }
+
+    window.signupUser = async function() {
+      const phone = cleanPhone(document.getElementById("authPhone").value);
+      const password = document.getElementById("authPassword").value.trim();
+      document.getElementById("authError").classList.add("hidden");
+
+      if (phone.length < 10) return showError("Sahi 10-digit mobile number dalein.");
+      if (password.length < 4) return showError("Password kam se kam 4 characters ka rakhein.");
+
+      const userRef = doc(db, "users", phone);
+      const snap = await getDoc(userRef);
+
+      if (snap.exists()) {
+        return showError("Yeh mobile number pehle se registered hai. Login karein.");
+      }
+
+      await setDoc(userRef, {
+        phone: phone,
+        password: password,
+        balance: 0,
+        status: "active",
+        createdAt: serverTimestamp()
+      });
+
+      enterDashboard(phone);
+    };
+
+    window.loginUser = async function() {
+      const phone = cleanPhone(document.getElementById("authPhone").value);
+      const password = document.getElementById("authPassword").value.trim();
+      document.getElementById("authError").classList.add("hidden");
+
+      if (!phone || !password) return showError("Mobile number aur password dono dalein.");
+
+      const userRef = doc(db, "users", phone);
+      const snap = await getDoc(userRef);
+
+      if (!snap.exists()) return showError("Account nahi mila. Pehle Sign Up karein.");
+
+      const data = snap.data();
+      if (data.password !== password) return showError("Galat password.");
+      if (data.status === "blocked") return showError("Aapka account block kar diya gaya hai.");
+
+      enterDashboard(phone);
+    };
+
+    function enterDashboard(phone) {
+      currentUser = phone;
+      localStorage.setItem("realpayz_user", phone);
+
+      document.getElementById("authSection").classList.add("hidden");
+      document.getElementById("dashboardSection").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("headerPhone").textContent = "+91 " + phone;
+      document.getElementById("userIdDisplay").textContent = phone;
+
+      if (unsubUser) unsubUser();
+      if (unsubTx) unsubTx();
+
+      unsubUser = onSnapshot(doc(db, "users", phone), (docSnap) => {
+        if (docSnap.exists()) {
+          const bal = Number(docSnap.data().balance || 0);
+          document.getElementById("walletBalance").textContent = bal.toFixed(2);
+        }
+      });
+
+      const q = query(collection(db, "recharges"), where("phone", "==", phone));
+      unsubTx = onSnapshot(q, (snapshot) => {
+        const listEl = document.getElementById("userTxList");
+        if (snapshot.empty) {
+          listEl.innerHTML = `<p class="text-xs text-slate-500">Abhi koi transaction nahi hai.</p>`;
+          return;
+        }
+
+        const items = [];
+        snapshot.forEach((d) => items.push({ id: d.id, ...d.data() }));
+        items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+        listEl.innerHTML = items.map((tx) => {
+          const badge =
+            tx.status === "approved"
+              ? `<span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">Approved</span>`
+              : tx.status === "rejected"
+              ? `<span class="text-[11px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-400">Rejected</span>`
+              : `<span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Pending</span>`;
+
+          return `
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold text-white">₹${Number(tx.amount).toFixed(2)}</div>
+                <div class="text-[11px] text-slate-400">UTR: ${tx.utr}</div>
+              </div>
+              ${badge}
+            </div>
+          `;
+        }).join("");
+      });
+    }
+
+    window.submitRecharge = async function() {
+      if (!currentUser) return;
+      const amt = Number(document.getElementById("rechargeAmount").value);
+      const utr = document.getElementById("rechargeUtr").value.trim();
+      const msgEl = document.getElementById("rechargeMsg");
+
+      if (!amt || amt <= 0) return alert("Sahi amount likhein.");
+      if (!utr) return alert("UTR / Payment ID likhein.");
+
+      await addDoc(collection(db, "recharges"), {
+        phone: currentUser,
+        amount: amt,
+        utr: utr,
+        status: "pending",
+        createdAt: serverTimestamp()
+      });
+
+      document.getElementById("rechargeAmount").value = "";
+      document.getElementById("rechargeUtr").value = "";
+      msgEl.textContent = "Request bhej di gayi hai! Admin approve karte hi balance add ho jayega.";
+      msgEl.classList.remove("hidden");
+    };
+
+    window.logoutUser = function() {
+      localStorage.removeItem("realpayz_user");
+      currentUser = null;
+      if (unsubUser) unsubUser();
+      if (unsubTx) unsubTx();
+      document.getElementById("dashboardSection").classList.add("hidden");
+      document.getElementById("logoutBtn").classList.add("hidden");
+      document.getElementById("authSection").classList.remove("hidden");
+      document.getElementById("headerPhone").textContent = "Mobile Wallet";
+    };
+
+    const saved = localStorage.getItem("realpayz_user");
+    if (saved) enterDashboard(saved);
+  </script>
+</body>
+</html>
